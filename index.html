@@ -279,6 +279,7 @@
   "use strict";
 
   const CHARGE_TRAVEL = 7500;      // px of up/down cursor travel needed to fill
+  const DRAIN_RATE    = 0.2;      // progress lost per second while idle
   const eggEl    = document.getElementById("egg");
   const fillEl   = document.getElementById("fill");
   const statusEl = document.getElementById("status");
@@ -311,6 +312,7 @@
   let shakePhase = 0;
   let emitAcc    = 0;
   let prevTime   = performance.now();
+  let lastMoveAt = -Infinity;   // last time the cursor actually moved up/down
 
   const particles = [];
   const MAX_PARTICLES = 1600;
@@ -323,8 +325,11 @@
       const d  = Math.min(220, Math.abs(dy));
       energy = Math.min(1.6, energy + d * 0.03);
       // the bar only advances while the cursor is actually moving up/down
-      if (state === "charging" && d > 0){
-        progress = Math.min(1, progress + d / CHARGE_TRAVEL);
+      if (d > 0){
+        lastMoveAt = performance.now();
+        if (state === "charging"){
+          progress = Math.min(1, progress + d / CHARGE_TRAVEL);
+        }
       }
     }
     lastY = e.clientY;
@@ -578,6 +583,11 @@
 
     /* charging */
     if (state === "charging"){
+      // stop shaking and the charge bleeds away
+      if (now - lastMoveAt > 140){
+        progress = Math.max(0, progress - DRAIN_RATE * dt);
+      }
+
       fillEl.style.width = (progress * 100).toFixed(2) + "%";
       pctEl.textContent = Math.round(progress * 100) + "%";
       if (progress >= 1) triggerBurst(now);
