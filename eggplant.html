@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Eggplant Charger</title>
+<style>
+  :root{
+    --ink:#2b1636;
+    --bar-h: 11px;
+    /* eggplant is rotated 135° clockwise, as requested */
+    --egg-rot: 135deg;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    min-height:100svh;
+    overflow:hidden;
+    /* white, with just enough tone to have depth */
+    background:
+      radial-gradient(1150px 760px at 50% 8%,  #ffffff 0%, #fefeff 38%, #f7f5fa 72%, #f1edf7 100%);
+    color:var(--ink);
+    font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+    -webkit-font-smoothing:antialiased;
+    cursor: crosshair;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action: none;
+  }
+  /* faint edge shading so the page doesn't read as flat white */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    z-index:0;
+    pointer-events:none;
+    background: radial-gradient(125% 105% at 50% 45%, transparent 52%, rgba(92,64,124,.055) 100%);
+  }
+  /* fine paper grain */
+  body::after{
+    content:"";
+    position:fixed; inset:0;
+    z-index:3;
+    pointer-events:none;
+    opacity:.045;
+    mix-blend-mode: multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* soft animated backdrop glow */
+  .bg{
+    position:fixed; inset:-20%;
+    background:
+      radial-gradient(closest-side, rgba(132,209,15,.16), transparent 70%) 20% 15%/55% 55% no-repeat,
+      radial-gradient(closest-side, rgba(104,41,100,.10), transparent 72%) 82% 78%/60% 60% no-repeat;
+    filter: blur(34px);
+    animation: drift 18s ease-in-out infinite alternate;
+    pointer-events:none;
+    z-index:0;
+  }
+  @keyframes drift{
+    from{ transform: translate3d(-2%, -1%, 0) scale(1); }
+    to  { transform: translate3d( 2%,  2%, 0) scale(1.06); }
+  }
+
+  .stage{
+    position:relative;
+    z-index:2;
+    min-height:100svh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap: clamp(14px, 3vh, 34px);
+    padding: 6vh 5vw 7vh;
+  }
+
+  /* ── eggplant ───────────────────────────────────────────── */
+  .egg-wrap{
+    position:relative;
+    width: clamp(300px, 60vmin, 570px);
+    aspect-ratio: 1 / 1;
+    display:grid;
+    place-items:center;
+  }
+  .halo{
+    position:absolute; inset:-12%;
+    border-radius:50%;
+    background: radial-gradient(closest-side, rgba(132,209,15,.19), rgba(104,41,100,.10) 55%, transparent 72%);
+    filter: blur(10px);
+    transition: opacity .5s ease, transform .6s ease;
+    animation: breathe 4.5s ease-in-out infinite;
+  }
+  @keyframes breathe{
+    0%,100%{ transform: scale(1); opacity:.85; }
+    50%    { transform: scale(1.06); opacity:1; }
+  }
+
+  .egg-rot{
+    /* tip points up so the fountain erupts from the top */
+    width: 69%;
+    aspect-ratio: 1 / 1;
+    transform: rotate(var(--egg-rot));
+    display:grid;
+    place-items:center;
+    will-change: transform;
+  }
+  .egg{
+    width:100%; height:100%;
+    display:block;
+    transform-origin: 50% 50%;
+    will-change: transform;
+    filter:
+      drop-shadow(0 16px 20px rgba(84,52,110,.22))
+      drop-shadow(0 0 16px rgba(132,209,15,.10));
+    transition: filter .4s ease;
+  }
+  .egg svg{ width:100%; height:100%; display:block; overflow:visible; }
+  .egg .e0{ fill:#51184A; }
+  .egg .e1{ fill:#682964; }
+  .egg .e2{ fill:#84D10F; }
+  .egg .e3{ fill:#50AC25; }
+
+  body.done .egg{
+    filter:
+      drop-shadow(0 16px 20px rgba(84,52,110,.22))
+      drop-shadow(0 0 26px rgba(146,118,206,.55))
+      brightness(1.03);
+  }
+  body.done .halo{ opacity:1; transform:scale(1.14); }
+
+  /* ── loading bar ────────────────────────────────────────── */
+  .loader{
+    width: min(270px, 64vw);
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .track{
+    position:relative;
+    height:var(--bar-h);
+    border-radius:999px;
+    background: rgba(43,22,54,.06);
+    box-shadow:
+      inset 0 1px 2px rgba(43,22,54,.18),
+      0 0 0 1px rgba(43,22,54,.07),
+      0 1px 0 rgba(255,255,255,.9);
+    overflow:hidden;
+  }
+  .fill{
+    position:absolute; inset:0;
+    width:0%;
+    border-radius:999px;
+    background: linear-gradient(90deg, #4c9c0d, #84D10F 55%, #b6ef4e);
+    box-shadow: 0 0 12px rgba(132,209,15,.55), 0 0 30px rgba(132,209,15,.25);
+    transition: background .5s ease;
+  }
+  .fill::after{
+    content:"";
+    position:absolute; inset:0;
+    background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.55) 50%, transparent 80%);
+    background-size: 220% 100%;
+    animation: sweep 1.15s linear infinite;
+    mix-blend-mode: screen;
+  }
+  @keyframes sweep{
+    from{ background-position: 220% 0; }
+    to  { background-position: -120% 0; }
+  }
+  body.done .fill{
+    background: linear-gradient(90deg, #5fb300, #9ee62c 50%, #dcff9a);
+    box-shadow: 0 0 16px rgba(132,209,15,.8), 0 0 42px rgba(132,209,15,.4);
+  }
+  .meta{
+    display:flex; justify-content:space-between;
+    font-size:10.5px; letter-spacing:.18em; text-transform:uppercase;
+    color:rgba(43,22,54,.55);
+  }
+  .meta .st{ transition: color .3s ease; }
+  body.done .meta .st{ color:#3f7d0d; }
+
+  .dialogue{
+    margin:0;
+    max-width: min(560px, 86vw);
+    padding: .55em 1.15em;
+    border-radius: 999px;
+    background: rgba(255,255,255,.9);
+    box-shadow:
+      0 6px 18px rgba(74,44,96,.13),
+      inset 0 0 0 1px rgba(74,44,96,.09);
+    color:#4a2a56;
+    font-size: clamp(12px, 1.9vmin, 16px);
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+    user-select:none;
+    will-change: transform, opacity;
+  }
+
+  .hint{
+    margin:0;
+    font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+    color:rgba(43,22,54,.38);
+    text-align:center;
+    user-select:none;
+  }
+  .hint b{ color:#4c9c0d; font-weight:600; }
+
+  /* burst of light at the point of eruption */
+  .flash{
+    position:fixed; left:0; top:0;
+    width:16px; height:16px; margin:-8px 0 0 -8px;
+    border-radius:50%;
+    background: radial-gradient(closest-side, #ffffff, rgba(186,199,232,.45) 42%, rgba(186,199,232,0) 72%);
+    opacity:0;
+    pointer-events:none;
+    z-index:8;
+    will-change: transform, opacity;
+  }
+  .flash.go{ animation: flash .5s cubic-bezier(.12,.72,.25,1); }
+  @keyframes flash{
+    0%  { opacity:.9; transform: scale(.35); }
+    100%{ opacity:0;  transform: scale(20);  }
+  }
+
+  #fx{
+    position:fixed; inset:0;
+    z-index:6;
+    pointer-events:none;
+    width:100%; height:100%;
+  }
+
+  @media (max-width: 520px){
+    .egg-wrap{ width: min(58vw, 300px); }
+    :root{ --bar-h: 9px; }
+  }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+
+  <main class="stage">
+    <div class="egg-wrap">
+      <div class="halo"></div>
+      <div class="egg-rot">
+        <div class="egg" id="egg">
+          <svg viewBox="0 0 122.88 120.69" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Eggplant">
+            <path class="e0" d="M78.36,26.79C51.11,38.53,4.81,61.76,0.29,91.78c-0.73,4.82-0.09,9.31,2.12,13.41 c8.45,15.7,29.79,18.2,45.35,13.15c22.14-7.18,40.72-30.78,53.18-49.71c4.09-6.22,7.76-12.61,10.86-19.22 c2.13,2.04,4.84,3.35,8.18,3.73l0,0c0.32,0.04,0.65-0.01,0.97-0.14c0.99-0.42,1.45-1.56,1.04-2.54c-0.99-2.33-1.43-4.97-1.54-7.76 c-0.12-2.88,0.11-5.94,0.44-9.01c0.16-1.45,0.53-3.03,0.9-4.61c1.03-4.4,2.07-8.8-0.59-12.98c-0.52-0.82-1.16-1.58-1.92-2.27 c-0.22-0.2-0.45-0.4-0.7-0.59c2.57-3.45,3.12-6.45,2.52-8.7c-0.47-1.74-1.58-3.03-3.04-3.79c-1.38-0.72-3.06-0.94-4.73-0.58 c-2.36,0.51-4.75,2.17-6.23,5.2c-5.36-2.14-10.34,1.83-15.31,5.8c-4.82,3.85-9.64,7.7-13.8,3.57c-0.88-0.88-1.8-1.19-2.66-1.05 c-0.05,0.01-0.09,0.01-0.14,0.02c-1.61,0.34-2.43,2.11-2.1,4.47c0.22,1.53,0.91,3.5,2.2,5.36C76.09,24.69,77.1,25.81,78.36,26.79 L78.36,26.79L78.36,26.79z"/>
+            <path class="e1" d="M74,36.55c-20.99,9.04-56.65,26.94-60.13,50.06c-0.56,3.71-0.07,7.17,1.63,10.33 c3.33,6.19,9.27,9.72,15.87,11.16c17.19,3.76,26.52-5.61,39.09-15.78C138.91,36.95,124.37-10.4,74,36.55L74,36.55z"/>
+            <path class="e2" d="M114.13,3.98c-1.62,0.35-3.3,1.79-4.11,4.6c-0.05,0.24-0.16,0.47-0.31,0.68c-0.62,0.88-1.83,1.09-2.71,0.47 c-3.81-2.69-8.3,0.9-12.79,4.48C88.7,18.61,83.2,23,77.37,19.23c0.26,0.67,0.63,1.39,1.12,2.1c2.12,3.08,6.55,5.9,14.41,4.32 c0.36-0.1,0.75-0.1,1.13,0.03c1.02,0.34,1.58,1.44,1.24,2.46c-0.74,2.24-1.04,4.37-0.91,6.38c0.1,1.57,0.46,3.09,1.07,4.56 c1.89-0.32,3.61-1.34,5.2-2.72c2.1-1.82,4.01-4.3,5.82-6.73v0c0.37-0.5,0.97-0.81,1.63-0.78c1.07,0.04,1.91,0.94,1.87,2.01 c-0.2,5.35,0.65,10,2.62,13.31c1.15,1.93,2.71,3.4,4.69,4.27c-0.42-1.8-0.63-3.67-0.71-5.6c-0.13-3.13,0.11-6.36,0.46-9.58 c0.18-1.73,0.58-3.4,0.97-5.08c0.85-3.61,1.7-7.22-0.07-10.01c-0.33-0.52-0.75-1.01-1.26-1.48c-0.53-0.49-1.16-0.93-1.89-1.34l0,0 c-0.13-0.07-0.25-0.16-0.36-0.26c-0.8-0.72-0.86-1.95-0.14-2.74c2.75-3.03,3.46-5.34,3.07-6.82c-0.16-0.61-0.56-1.07-1.07-1.34 C115.67,3.9,114.92,3.81,114.13,3.98L114.13,3.98L114.13,3.98z"/>
+            <path class="e3" d="M109.38,29.42c0.37,0.37,0.59,0.88,0.57,1.44c-0.2,5.35,0.65,10,2.62,13.31c1.15,1.93,2.71,3.4,4.69,4.27 c-0.42-1.8-0.63-3.67-0.71-5.6c-0.13-3.13,0.11-6.36,0.46-9.58c0.18-1.73,0.58-3.4,0.97-5.08c0.85-3.61,1.7-7.22-0.07-10.01 c-0.31-0.49-0.7-0.95-1.17-1.4C113.07,15.35,111.03,21.49,109.38,29.42L109.38,29.42z"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <p class="dialogue" id="dialogue">go on, go on</p>
+
+    <div class="loader">
+      <div class="track">
+        <div class="fill" id="fill"></div>
+      </div>
+      <div class="meta">
+        <span class="st" id="status">Charging</span>
+        <span id="pct">0%</span>
+      </div>
+    </div>
+
+    <p class="hint">move the cursor <b>up &amp; down</b> to charge &nbsp;·&nbsp; click to restart</p>
+  </main>
+
+  <div class="flash" id="flash"></div>
+  <canvas id="fx"></canvas>
+
+<script>
+(() => {
+  "use strict";
+
+  const CHARGE_TRAVEL = 7500;      // px of up/down cursor travel needed to fill
+  const eggEl    = document.getElementById("egg");
+  const fillEl   = document.getElementById("fill");
+  const statusEl = document.getElementById("status");
+  const pctEl    = document.getElementById("pct");
+  const flashEl  = document.getElementById("flash");
+  const dialogueEl = document.getElementById("dialogue");
+  const canvas   = document.getElementById("fx");
+  const ctx      = canvas.getContext("2d");
+
+  /* ── canvas sizing ─────────────────────────────────────── */
+  let W = 0, H = 0, DPR = 1;
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width  = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width  = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  /* ── state ─────────────────────────────────────────────── */
+  let state      = "charging";
+  let progress   = 0;
+  let burstAt    = 0;
+  let energy     = 0;      // shake energy driven by the mouse
+  let shakePhase = 0;
+  let emitAcc    = 0;
+  let prevTime   = performance.now();
+
+  const particles = [];
+  const MAX_PARTICLES = 1600;
+
+  /* mouse: vertical movement → shake energy */
+  let lastY = null;
+  window.addEventListener("pointermove", (e) => {
+    if (lastY !== null){
+      const dy = e.clientY - lastY;
+      const d  = Math.min(220, Math.abs(dy));
+      energy = Math.min(1.6, energy + d * 0.03);
+      // the bar only advances while the cursor is actually moving up/down
+      if (state === "charging" && d > 0){
+        progress = Math.min(1, progress + d / CHARGE_TRAVEL);
+      }
+    }
+    lastY = e.clientY;
+  }, { passive: true });
+  window.addEventListener("pointerleave", () => { lastY = null; });
+  window.addEventListener("blur", () => { lastY = null; energy = 0; });
+
+  /* what the eggplant says at each stage of the charge */
+  const DIALOGUE = [
+    [0.40, "go on, go on"],
+    [0.60, "go champ"],
+    [0.80, "i belive in you"],
+    [0.95, "almost there"],
+    [1.01, "ahhh"]
+  ];
+  let dialogueNow = "go on, go on";
+
+  function dialogueFor(v){
+    for (let i = 0; i < DIALOGUE.length; i++){
+      if (v < DIALOGUE[i][0]) return DIALOGUE[i][1];
+    }
+    return DIALOGUE[DIALOGUE.length - 1][1];
+  }
+
+  function setDialogue(text){
+    if (text === dialogueNow) return;
+    dialogueNow = text;
+    dialogueEl.textContent = text;
+    if (dialogueEl.animate){
+      dialogueEl.animate(
+        [
+          { transform: "scale(.86)", opacity: .35 },
+          { transform: "scale(1.06)", opacity: 1, offset: .6 },
+          { transform: "scale(1)", opacity: 1 }
+        ],
+        { duration: 300, easing: "ease-out" }
+      );
+    }
+  }
+
+  function reset(){
+    state = "charging";
+    progress = 0;
+    emitAcc = 0;
+    document.body.classList.remove("done");
+    setDialogue(dialogueFor(0));
+    statusEl.textContent = "Charging";
+    fillEl.style.width = "0%";
+    pctEl.textContent = "0%";
+  }
+
+  function triggerBurst(now){
+    state = "burst";
+    burstAt = now;
+    progress = 1;
+    document.body.classList.add("done");
+    statusEl.textContent = "Overflow";
+    fillEl.style.width = "100%";
+    pctEl.textContent = "100%";
+
+    const p = emitterPoint();
+    flashEl.style.left = p.x + "px";
+    flashEl.style.top  = p.y + "px";
+    flashEl.classList.remove("go");
+    void flashEl.offsetWidth;      // restart animation
+    flashEl.classList.add("go");
+  }
+
+  function restart(){
+    if (state !== "charging") reset();
+    else { progress = 0; }
+  }
+  window.addEventListener("pointerdown", restart);
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "KeyR"){ e.preventDefault(); restart(); }
+  });
+
+  /* ── particle helpers ──────────────────────────────────── */
+  function emitterPoint(){
+    const r = eggEl.getBoundingClientRect();
+    return {
+      x: r.left + r.width  * 0.5,
+      y: r.top  + r.height * 0.035
+    };
+  }
+
+  function spawn(count, speed, spread){
+    if (particles.length >= MAX_PARTICLES) return;
+    const p0 = emitterPoint();
+    for (let i = 0; i < count; i++){
+      const a = (Math.random() - 0.5) * spread * 2;      // radians
+      const v = speed * (0.6 + Math.random() * 0.45);
+      const big = Math.random() < 0.07;
+      particles.push({
+        x:  p0.x + (Math.random() - 0.5) * 9,
+        y:  p0.y + Math.random() * 8,
+        px: p0.x,
+        py: p0.y,
+        vx: Math.sin(a) * v,
+        vy: -Math.cos(a) * v,
+        r:  big ? 8 + Math.random() * 6 : 2.4 + Math.random() * 4.8,
+        life: 0,
+        max: 0.45 + Math.random() * 0.55
+      });
+    }
+  }
+
+  function updateParticles(dt){
+    const G = 2600;
+    for (let i = particles.length - 1; i >= 0; i--){
+      const p = particles[i];
+      p.px = p.x; p.py = p.y;
+      p.vy += G * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life += dt;
+      if (p.life > p.max || p.y > H + 60 || p.x < -120 || p.x > W + 120){
+        particles.splice(i, 1);
+      }
+    }
+  }
+
+  function drawParticles(now){
+    ctx.clearRect(0, 0, W, H);
+
+    /* gush right at the tip */
+    if (state === "burst"){
+      const t = (now - burstAt) / 1000;
+      const a = Math.max(0, 1 - t / 2.4);
+      if (a > 0){
+        const p0  = emitterPoint();
+        const wob = Math.sin(now / 90) * 3 + Math.sin(now / 47) * 1.4;
+        const h   = 46 + 14 * Math.sin(now / 120);
+
+        // stream pouring out of the tip, flat-illustration style
+        ctx.beginPath();
+        ctx.moveTo(p0.x - 7, p0.y + 10);
+        ctx.quadraticCurveTo(p0.x - 13 + wob, p0.y - h * 0.5, p0.x + wob, p0.y - h);
+        ctx.quadraticCurveTo(p0.x + 13 + wob, p0.y - h * 0.5, p0.x + 7, p0.y + 10);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(226,236,252," + a.toFixed(3) + ")";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(74,42,86," + (0.5 * a).toFixed(3) + ")";
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+
+        // bright core
+        ctx.beginPath();
+        ctx.moveTo(p0.x - 2.5, p0.y + 7);
+        ctx.quadraticCurveTo(p0.x - 6 + wob * 0.8, p0.y - h * 0.5, p0.x + wob * 0.6, p0.y - h * 0.85);
+        ctx.quadraticCurveTo(p0.x + 4 + wob * 0.8, p0.y - h * 0.5, p0.x + 2.5, p0.y + 7);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(255,255,255," + (0.95 * a).toFixed(3) + ")";
+        ctx.fill();
+      }
+    }
+
+    if (!particles.length) return;
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    const TAIL = (p) => {
+      const sp = Math.hypot(p.vx, p.vy) || 1;
+      const tl = Math.min(22, sp * 0.03) / sp;
+      return [p.x - p.vx * tl, p.y - p.vy * tl];
+    };
+
+    /* pass 1 — soft shadow of the whole splash */
+    for (let i = 0; i < particles.length; i++){
+      const p = particles[i];
+      const a = Math.pow(Math.max(0, 1 - (p.life / p.max)), 1.35);
+      if (a < 0.03) continue;
+
+      const [tx, ty] = TAIL(p);
+      const ang = Math.atan2(p.vy, p.vx);
+      const rx = p.r * 1.5, ry = p.r * 0.85;
+
+      ctx.strokeStyle = "rgba(64,78,120," + (a * 0.2).toFixed(3) + ")";
+      ctx.lineWidth = Math.max(1, p.r * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(tx + 3, ty + 7);
+      ctx.lineTo(p.x + 3, p.y + 7);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(p.x + 3, p.y + 7);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(64,78,120," + (a * 0.3).toFixed(3) + ")";
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* pass 2 — the white liquid itself */
+    for (let i = 0; i < particles.length; i++){
+      const p = particles[i];
+      const a = Math.pow(Math.max(0, 1 - (p.life / p.max)), 1.35);
+      if (a < 0.03) continue;
+
+      const [tx, ty] = TAIL(p);
+      const ang = Math.atan2(p.vy, p.vx);
+      const rx = p.r * 1.5, ry = p.r * 0.85;
+
+      ctx.strokeStyle = "rgba(246,250,255," + (a * 0.6).toFixed(3) + ")";
+      ctx.lineWidth = Math.max(1, p.r * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(ang);
+
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(248,251,255," + a.toFixed(3) + ")";
+      ctx.fill();
+
+      // cool shaded underside
+      ctx.beginPath();
+      ctx.ellipse(rx * 0.12, ry * 0.3, rx * 0.8, ry * 0.6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(196,212,238," + (a * 0.55).toFixed(3) + ")";
+      ctx.fill();
+
+      // highlight
+      if (p.r > 3){
+        ctx.beginPath();
+        ctx.ellipse(-rx * 0.22, -ry * 0.34, rx * 0.4, ry * 0.38, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255," + (a * 0.95).toFixed(3) + ")";
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ── main loop ─────────────────────────────────────────── */
+  function frame(now){
+    let dt = (now - prevTime) / 1000;
+    prevTime = now;
+    if (dt > 0.05) dt = 0.05;
+    if (dt < 0) dt = 0;
+
+    // shake energy decays toward zero
+    energy *= Math.exp(-dt / 0.42);
+
+    setDialogue(dialogueFor(progress));
+
+    /* charging */
+    if (state === "charging"){
+      fillEl.style.width = (progress * 100).toFixed(2) + "%";
+      pctEl.textContent = Math.round(progress * 100) + "%";
+      if (progress >= 1) triggerBurst(now);
+    }
+
+    /* burst emission */
+    if (state === "burst"){
+      const t = (now - burstAt) / 1000;
+      let rate, power, spread;
+      if (t < 2.2){
+        rate   = 720 * Math.exp(-t * 1.2);
+        power  = 720 * Math.exp(-t * 0.55) + 210;
+        spread = 0.34;
+      } else if (t < 6.8){
+        rate   = 38;
+        power  = 175;
+        spread = 0.3;
+      } else {
+        rate   = 0;
+        power  = 0;
+        spread = 0.3;
+      }
+
+      if (rate > 0){
+        // keep the jet inside the viewport even with a much larger plant
+        const headroom = Math.max(70, emitterPoint().y - 46);
+        const vCap = Math.sqrt(2 * 2600 * headroom) * 0.92 / 1.05;
+        power = Math.min(power, vCap);
+
+        emitAcc += rate * dt;
+        const n = Math.floor(emitAcc);
+        if (n > 0){
+          emitAcc -= n;
+          spawn(n, power, spread);
+        }
+      }
+
+      // loop back to charging
+      if (t > 8.4) reset();
+    }
+
+    updateParticles(dt);
+    drawParticles(now);
+
+    /* vertical-only shake, driven purely by mouse movement */
+    shakePhase += dt * 30;
+
+    const amp = energy * 4.5;              // px
+    const sy  = Math.sin(shakePhase) * amp;
+
+    eggEl.style.transform = "translate3d(0," + sy.toFixed(2) + "px,0)";
+
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
